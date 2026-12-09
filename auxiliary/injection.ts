@@ -1,6 +1,5 @@
 import dayjs from "dayjs"
 import { request } from './request'
-import { shuffle } from 'lodash'
 import { Interval_time, timeZone, github, open_source_project_config, injection_recent_star_config } from "../config/config"
 import { GRepo } from '../types'
 import { generateOpenSourceProjectHtml, generateRecentStarHtml, getcon, mini } from "./util"
@@ -55,8 +54,22 @@ export async function open_source_project(newCon: string) {
     },
   })
 
-  // 随机选择并按 stars 数量降序排序
-  const OpenSourceRrojectDetail: GRepo[] = shuffle(items).slice(0, open_source_project_config.count)
+  // 按 stars 数作为权重随机选取（stars 越多被选中概率越大），再按 stars 数量降序排序
+  const pool = [...items]
+  const selected: GRepo[] = []
+  while (pool.length > 0 && selected.length < open_source_project_config.count) {
+    const totalWeight = pool.reduce((sum, repo) => sum + repo.stargazers_count, 0)
+    let random = Math.random() * totalWeight
+    let index = 0
+    for (; index < pool.length; index++) {
+      random -= pool[index].stargazers_count
+      if (random < 0) break
+    }
+    if (index >= pool.length) index = pool.length - 1
+    selected.push(pool.splice(index, 1)[0])
+  }
+
+  const OpenSourceRrojectDetail: GRepo[] = selected
     .sort((a: GRepo, b: GRepo) => b.stargazers_count - a.stargazers_count)
 
   return newCon.replace(
